@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Legumbrería G3 - Sistema de Ventas e Inventario</title>
+    
+    <!-- Tailwind CSS para el motor de diseño responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para las analíticas comparativas interactivas -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Estilos locales -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="h-full bg-slate-50">
+
+    <header>
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            
+            <!-- Logotipo y Nombre del Local -->
+            <div class="flex items-center gap-3">
+                <div class="bg-white p-2 rounded-lg text-emerald-700 shadow-inner">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold tracking-tight leading-none">LEGUMBRERÍA G3</h1>
+                    <span class="text-xs text-emerald-200 font-medium">Control de Inventario y Ventas</span>
+                </div>
+            </div>
+
+            <!-- SIMULADOR DE TIEMPO INTERACTIVO (Para testing del Modo Promoción) -->
+            <div class="bg-emerald-800/80 px-3 py-1.5 rounded-xl border border-emerald-600 flex items-center gap-3 text-xs">
+                <div class="flex flex-col">
+                    <span class="text-emerald-300 font-semibold uppercase text-[10px] tracking-wider">Simulador de Tiempo</span>
+                    <span id="display-time-simulated" class="font-bold text-white">Sábado, 09:30 AM</span>
+                </div>
+                <div class="flex gap-1.5">
+                    <select id="sim-day" class="bg-emerald-900 border-none text-white text-xs rounded p-1 font-medium focus:ring-1 focus:ring-emerald-400 cursor-pointer">
+                        <option value="1">Lunes</option>
+                        <option value="2">Martes</option>
+                        <option value="3">Miércoles</option>
+                        <option value="4">Jueves</option>
+                        <option value="5">Viernes</option>
+                        <option value="6" selected>Sábado</option>
+                        <option value="0">Domingo</option>
+                    </select>
+                    <select id="sim-hour" class="bg-emerald-900 border-none text-white text-xs rounded p-1 font-medium focus:ring-1 focus:ring-emerald-400 cursor-pointer">
+                        <option value="7">07:00 AM</option>
+                        <option value="9.5" selected>09:30 AM</option>
+                        <option value="11.5">11:30 AM</option>
+                        <option value="13">01:00 PM</option>
+                        <option value="16">04:00 PM</option>
+                        <option value="19">07:00 PM</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Barra de navegación con Pestañas -->
+            <nav class="flex space-x-1 bg-emerald-800 p-1 rounded-xl">
+                <button onclick="switchTab('ventas')" id="tab-btn-ventas" class="tab-btn px-4 py-2 text-xs font-bold rounded-lg bg-white text-emerald-800 shadow">
+                    🛒 Ventas / POS
+                </button>
+                <button onclick="switchTab('abastecer')" id="tab-btn-abastecer" class="tab-btn px-4 py-2 text-xs font-bold rounded-lg text-emerald-100 hover:text-white hover:bg-emerald-700/50">
+                    📦 Reabastecer
+                </button>
+                <button onclick="switchTab('admin')" id="tab-btn-admin" class="tab-btn px-4 py-2 text-xs font-bold rounded-lg text-emerald-100 hover:text-white hover:bg-emerald-700/50">
+                    📊 Administración
+                </button>
+                <button onclick="switchTab('config')" id="tab-btn-config" class="tab-btn px-4 py-2 text-xs font-bold rounded-lg text-emerald-100 hover:text-white hover:bg-emerald-700/50">
+                    ⚙️ Configuración
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Barra de Alertas Rápidas y Resumen Express -->
+    <section class="bg-white border-b border-slate-200 px-4 py-2 shrink-0">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs">
+            <div class="flex items-center gap-2">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800" id="low-stock-badge">
+                    ✅ Stock Óptimo en todo
+                </span>
+                <span class="text-slate-300">|</span>
+                <span class="text-slate-600 font-medium">Estado del Local: <span class="text-emerald-600 font-bold">Abierto</span></span>
+            </div>
+            <div class="flex gap-4">
+                <div class="text-slate-600">Ventas Hoy: <span class="font-bold text-emerald-600" id="stat-revenue">$0</span></div>
+                <div class="text-slate-600">Kilos Vendidos: <span class="font-bold text-slate-700" id="stat-kilos-sold">0.0 kg</span></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Área de Contenido de Pestañas con Scroll Independiente -->
+    <main class="flex-1 overflow-y-auto p-4 lg:p-6 bg-slate-50">
+        <div class="max-w-7xl mx-auto h-full">
+
+            <!-- ========================================== -->
+            <!-- PESTAÑA 1: POS / TERMINAL DE VENTAS        -->
+            <!-- ========================================== -->
+            <div id="tab-ventas" class="tab-content grid grid-cols-1 lg:grid-cols-12 gap-6 h-full">
+                
+                <!-- Panel de Registro de Ítem individual -->
+                <div class="lg:col-span-5 flex flex-col gap-6">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                <span>🛒 Nueva Venta</span>
+                            </h2>
+                            <span class="text-xs bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full font-bold">Terminal G3</span>
+                        </div>
+
+                        <!-- Selector y Cantidad -->
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Seleccionar Legumbre</label>
+                                <select id="sales-product" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer" onchange="updateSubtotal()">
+                                    <!-- Dinámico por JS -->
+                                </select>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-500 mb-1">Precio actual por Kg</label>
+                                    <div class="bg-slate-100 border border-slate-100 rounded-xl p-3 text-sm font-extrabold text-slate-700" id="sales-current-price">
+                                        $0
+                                    </div>
+                                    <span id="sales-promo-indicator" class="text-[10px] text-amber-600 font-extrabold hidden animate-pulse">🔥 ¡En Promoción!</span>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-500 mb-1">Cantidad (Kilos)</label>
+                                    <input type="number" id="sales-qty" min="0.1" step="0.1" placeholder="Ej: 2.5" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" oninput="updateSubtotal()">
+                                    <span id="sales-max-stock-info" class="text-[10px] text-slate-400">Stock máx: 0 kg</span>
+                                </div>
+                            </div>
+
+                            <!-- Resumen Subtotal de la Selección actual -->
+                            <div class="bg-emerald-50/50 rounded-xl p-4 border border-emerald-100 flex justify-between items-center">
+                                <div>
+                                    <span class="text-xs text-emerald-700 font-medium">Subtotal Selección</span>
+                                    <p class="text-sm text-slate-500" id="sales-formula">0 kg × $0</p>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-2xl font-black text-emerald-700" id="sales-subtotal-val">$0</span>
+                                </div>
+                            </div>
+
+                            <div class="flex gap-2">
+                                <button onclick="addToCart()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-emerald-600/10 transition-all flex items-center justify-center gap-2 text-sm">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                    Agregar al Carrito
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Carrito de Compras de la Transacción en curso -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex-1 flex flex-col justify-between min-h-[250px]">
+                        <div>
+                            <div class="flex justify-between items-center mb-3">
+                                <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider">Carrito de Compra</h3>
+                                <button onclick="clearCart()" class="text-xs text-rose-500 hover:text-rose-700 font-semibold">Vaciar</button>
+                            </div>
+                            
+                            <!-- Lista del Carrito Dinámico -->
+                            <div class="max-h-48 overflow-y-auto space-y-2 pr-1" id="cart-list">
+                                <div class="text-center text-xs text-slate-400 py-6">El carrito está vacío. Agrega legumbres para vender.</div>
+                            </div>
+                        </div>
+
+                        <!-- Resumen y Checkout Final -->
+                        <div class="border-t border-slate-100 pt-4 mt-4">
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="text-sm font-semibold text-slate-500">Total a Pagar</span>
+                                <span class="text-3xl font-extrabold text-emerald-600" id="cart-total">$0</span>
+                            </div>
+                            <button onclick="checkoutCart()" class="w-full bg-slate-900 hover:bg-black text-white font-bold py-3.5 px-4 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 text-sm">
+                                📥 Registrar e Imprimir Venta
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel de Inventario en Tiempo Real con Indicadores -->
+                <div class="lg:col-span-7 bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">📦 Inventario en Tiempo Real</h2>
+                            <p class="text-xs text-slate-400">Monitoreo y disponibilidad física de legumbres</p>
+                        </div>
+                        <div class="w-full sm:w-auto">
+                            <input type="text" id="inventory-search" placeholder="Buscar legumbre..." oninput="renderInventory()" class="w-full bg-slate-50 border border-slate-200 rounded-lg py-1.5 px-3 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                        </div>
+                    </div>
+
+                    <!-- Grilla/Tabla de Stock -->
+                    <div class="flex-1 overflow-y-auto max-h-[500px]">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider font-semibold border-b border-slate-100">
+                                    <th class="py-3 px-4">Legumbre</th>
+                                    <th class="py-3 px-4 text-center">Precio Base/Kg</th>
+                                    <th class="py-3 px-4">Capacidad de Stock</th>
+                                    <th class="py-3 px-4 text-right">Disponible</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-table-body" class="divide-y divide-slate-100">
+                                <!-- Renderizado Dinámico mediante Script -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ========================================== -->
+            <!-- PESTAÑA 2: REABASTECER INVENTARIO          -->
+            <!-- ========================================== -->
+            <div id="tab-abastecer" class="tab-content hidden h-full max-w-4xl mx-auto">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div class="bg-amber-100 text-amber-800 p-2.5 rounded-xl">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-800">Reabastecer Legumbres</h2>
+                            <p class="text-xs text-slate-500">Añade kilos de mercadería directamente al almacén central</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Producto</label>
+                                <select id="restock-product" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer" onchange="updateRestockVisuals()">
+                                    <!-- Dinámico por JS -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Kilos a Sumar</label>
+                                <input type="number" id="restock-qty" min="1" placeholder="Ej: 50" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <!-- Panel Comparativo de Impacto en Stock -->
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 grid grid-cols-3 gap-4 text-center">
+                            <div>
+                                <span class="text-[10px] text-slate-400 font-bold uppercase block">Stock Actual</span>
+                                <span class="text-lg font-extrabold text-slate-700" id="restock-current-stock">0 kg</span>
+                            </div>
+                            <div class="flex items-center justify-center text-slate-300">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-emerald-600 font-bold uppercase block">Stock Proyectado</span>
+                                <span class="text-lg font-extrabold text-emerald-600" id="restock-projected-stock">0 kg</span>
+                            </div>
+                        </div>
+
+                        <!-- Checkbox Obligatorio de Confirmación -->
+                        <div class="flex items-center gap-2 bg-emerald-50 border border-emerald-100 p-3 rounded-lg text-xs text-emerald-800">
+                            <input type="checkbox" id="confirm-restock" class="rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer">
+                            <label for="confirm-restock" class="font-medium cursor-pointer select-none">Confirmo que he recibido físicamente la cantidad indicada.</label>
+                        </div>
+
+                        <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
+                            <button onclick="performRestock()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-emerald-600/10 transition-all text-sm">
+                                Confirmar Ingreso de Mercancía
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Historial Reciente de Operaciones de Abastecimiento -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 mt-6">
+                    <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3">Historial de Entradas Recientes</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+                                    <th class="py-2.5 px-4">Fecha y Hora de Registro</th>
+                                    <th class="py-2.5 px-4">Legumbre</th>
+                                    <th class="py-2.5 px-4 text-right">Kilos Ingresados</th>
+                                </tr>
+                            </thead>
+                            <tbody id="restock-history-body">
+                                <tr>
+                                    <td colspan="3" class="text-center text-slate-400 py-6">No se registran reabastecimientos recientes.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- PESTAÑA 3: PANEL DE ADMINISTRACIÓN         -->
+            <!-- ========================================== -->
+            <div id="tab-admin" class="tab-content hidden h-full space-y-6">
+                
+                <!-- Encabezado del Dashboard con Filtros de Período -->
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800">Dashboard de Ventas & Analítica de Negocio</h2>
+                        <p class="text-xs text-slate-400">Análisis detallado de ingresos y comportamiento de stock</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs text-slate-500 font-semibold">Período de Análisis:</span>
+                        <select id="admin-time-filter" onchange="changeTimeFilter()" class="bg-slate-50 border border-slate-200 text-xs font-semibold rounded-lg p-2 focus:ring-1 focus:ring-emerald-500 focus:outline-none cursor-pointer">
+                            <option value="today" selected>Hoy (Simulado)</option>
+                            <option value="week">Esta Semana</option>
+                            <option value="month">Este Mes</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Paneles del Dashboard -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    
+                    <!-- Cuadro de Ventas Monetarias por Legumbre -->
+                    <div class="lg:col-span-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-3">Resumen de Ventas ($)</h3>
+                            <div class="overflow-y-auto max-h-[350px] space-y-2 pr-1" id="admin-sales-list">
+                                <!-- Dinámico -->
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 mt-4 flex justify-between items-center">
+                            <span class="text-xs font-bold text-slate-500">TOTAL RECAUDADO</span>
+                            <span class="text-xl font-black text-emerald-600" id="admin-sales-total">$0</span>
+                        </div>
+                    </div>
+
+                    <!-- Cuadro Comparativo Cantidad Vendida VS Cantidad Disponible -->
+                    <div class="lg:col-span-8 bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between min-h-[400px]">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wider mb-1">Cuadro Comparativo: Vendido vs Disponible</h3>
+                            <p class="text-[10px] text-slate-400 mb-4">Cantidad física acumulada en kilos (Kilos Vendidos vs Stock Actual)</p>
+                        </div>
+                        
+                        <!-- Contenedor del Gráfico de ChartJS -->
+                        <div class="chart-container">
+                            <canvas id="comparativeChart"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Historial Detallado de Transacciones Registradas -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                    <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3">Historial de Transacciones</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-100">
+                                    <th class="py-3 px-4">ID Transacción</th>
+                                    <th class="py-3 px-4">Momento de Venta</th>
+                                    <th class="py-3 px-4">Productos Vendidos</th>
+                                    <th class="py-3 px-4 text-right">Total Facturado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-tx-history" class="divide-y divide-slate-100">
+                                <tr>
+                                    <td colspan="4" class="text-center text-slate-400 py-6">No se han registrado ventas hoy.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- PESTAÑA 4: CONFIGURACIÓN GENERAL           -->
+            <!-- ========================================== -->
+            <div id="tab-config" class="tab-content hidden h-full max-w-5xl mx-auto space-y-6">
+                
+                <!-- Ajustes de Umbral de Alertas y Promociones -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    
+                    <!-- Configuración Alerta Bajo Stock -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-800 mb-1">🚨 Alerta de Stock Bajo</h3>
+                            <p class="text-xs text-slate-400 mb-4">Define el umbral mínimo (en kilos) para disparar avisos de alerta.</p>
+                            
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-500 mb-1">Mínimo de Kilos Permitidos (General)</label>
+                                    <input type="number" id="config-low-stock-limit" min="1" value="25" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div class="bg-slate-50 p-3 rounded-lg border border-slate-100 text-xs text-slate-500">
+                                    Los productos que queden por debajo de este valor se resaltarán en rojo y sumarán al el contador de alertas del local.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="pt-4 border-t border-slate-100 flex justify-end">
+                            <button onclick="saveLowStockLimit()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-5 rounded-lg text-xs transition-all">
+                                Guardar Límite
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Configuración Modo Promoción Sábado -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between mb-1">
+                            <h3 class="text-base font-bold text-slate-800">🔥 Modo Promoción Inteligente</h3>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="config-promo-toggle" checked class="sr-only peer" onchange="togglePromoMode()">
+                                <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                            </label>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-4">Activa un descuento automático en legumbres seleccionadas según día y horario.</p>
+                        
+                        <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="font-bold text-slate-700">Producto Destacado:</span>
+                                <span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-extrabold">Tomate</span>
+                            </div>
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="font-bold text-slate-700">Precio Regular:</span>
+                                <span class="font-semibold text-slate-500">$2.000 / Kilo</span>
+                            </div>
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="font-bold text-rose-600">Precio Promocional:</span>
+                                <input type="number" id="config-promo-price" value="1500" class="w-24 bg-white border border-slate-200 text-right font-bold text-rose-600 rounded px-1.5 py-0.5">
+                            </div>
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="font-bold text-slate-700">Día de Promoción:</span>
+                                <span class="font-bold text-slate-600">Sábados</span>
+                            </div>
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="font-bold text-slate-700">Rango Horario:</span>
+                                <span class="font-semibold text-slate-500">8:00 AM a 12:00 PM</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Edición Directa de Precios por Kilo -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+                    <h3 class="text-base font-bold text-slate-800 mb-1">💸 Listado General de Precios</h3>
+                    <p class="text-xs text-slate-400 mb-4">Modifica los precios por kilo de todas las legumbres. Los cambios se aplicarán inmediatamente.</p>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4" id="config-prices-grid">
+                        <!-- Dinámico -->
+                    </div>
+
+                    <div class="pt-5 border-t border-slate-100 flex justify-end gap-2 mt-4">
+                        <button onclick="restoreDefaultPrices()" class="border border-slate-200 hover:bg-slate-50 text-slate-600 font-semibold py-2 px-4 rounded-lg text-xs transition-all">
+                            Restaurar Valores por Defecto
+                        </button>
+                        <button onclick="saveAllPrices()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-5 rounded-lg text-xs transition-all">
+                            Guardar Todos los Precios
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Contenedor flotante de notificaciones TOAST de Interfaz -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
